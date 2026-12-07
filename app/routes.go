@@ -166,22 +166,56 @@ func POST_Pool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, code, _ = GetPool(backends, poolid) // test pool existence
+	// test pool existence
+	_, code, err = GetPool(backends, poolid)
+	if err == nil { // pool already exists, do not overwrite it
+		paas.HTTPWriteJson(w, http.StatusConflict, map[string]any{"error": fmt.Sprintf("pool %s already exists", poolid)})
+		return
+	} else if code != http.StatusNotFound { // pool existence could not be checked
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+		return
+	}
 
-	if code == http.StatusNotFound { // pool does not already exist, create new pool
-		code, err = NewPool(backends, poolid, pool)
-		if err != nil {
-			paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
-		} else {
-			w.WriteHeader(http.StatusOK)
-		}
+	code, err = NewPool(backends, poolid, pool)
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
 	} else {
-		code, err = ModPool(backends, poolid, pool)
-		if err != nil {
-			paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
-		} else {
-			w.WriteHeader(http.StatusOK)
-		}
+		w.WriteHeader(http.StatusOK)
+	}
+}
+
+func POST_Pool_Modify(w http.ResponseWriter, r *http.Request) {
+	poolid := r.PathValue("poolid")
+	if poolid == "" {
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": "missing required path parameter poolid"})
+		return
+	}
+
+	backends, code, err := GetUserSessionFromRequest(r)
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+		return
+	}
+
+	// read request body
+	pool := common.Pool{}
+	err = json.NewDecoder(r.Body).Decode(&pool)
+	if err != nil { // failed decoding, usually malformed json
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+
+	_, code, err = GetPool(backends, poolid) // test pool existence, do not create a missing pool
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+		return
+	}
+
+	code, err = ModPool(backends, poolid, pool)
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+	} else {
+		w.WriteHeader(http.StatusOK)
 	}
 }
 
@@ -231,6 +265,7 @@ func GET_Group(w http.ResponseWriter, r *http.Request) {
 	groupname, err := common.ParseGroupname(groupname_str)
 	if err != nil {
 		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
 	}
 
 	backends, code, err := GetUserSessionFromRequest(r)
@@ -256,7 +291,7 @@ func POST_Group(w http.ResponseWriter, r *http.Request) {
 
 	groupname, err := paas.ParseGroupname(groupname_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
@@ -274,22 +309,62 @@ func POST_Group(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, code, _ = GetGroup(backends, groupname) // test group existence
+	// test group existence
+	_, code, err = GetGroup(backends, groupname)
+	if err == nil { // group already exists, do not overwrite it
+		paas.HTTPWriteJson(w, http.StatusConflict, map[string]any{"error": fmt.Sprintf("group %s already exists", groupname_str)})
+		return
+	} else if code != http.StatusNotFound { // group existence could not be checked
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+		return
+	}
 
-	if code == http.StatusNotFound { // group does not already exist, create new group
-		code, err = NewGroup(backends, groupname, group)
-		if err != nil {
-			paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
-		} else {
-			w.WriteHeader(http.StatusOK)
-		}
+	code, err = NewGroup(backends, groupname, group)
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
 	} else {
-		code, err = ModGroup(backends, groupname, group)
-		if err != nil {
-			paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
-		} else {
-			w.WriteHeader(http.StatusOK)
-		}
+		w.WriteHeader(http.StatusOK)
+	}
+}
+
+func POST_Group_Modify(w http.ResponseWriter, r *http.Request) {
+	groupname_str := r.PathValue("groupname")
+	if groupname_str == "" {
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": "missing required path parameter groupname"})
+		return
+	}
+
+	groupname, err := paas.ParseGroupname(groupname_str)
+	if err != nil {
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+
+	backends, code, err := GetUserSessionFromRequest(r)
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+		return
+	}
+
+	// read request body
+	group := common.Group{}
+	err = json.NewDecoder(r.Body).Decode(&group)
+	if err != nil { // failed decoding, usually malformed json
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+
+	_, code, err = GetGroup(backends, groupname) // test group existence, do not create a missing group
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+		return
+	}
+
+	code, err = ModGroup(backends, groupname, group)
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+	} else {
+		w.WriteHeader(http.StatusOK)
 	}
 }
 
@@ -302,7 +377,7 @@ func DELETE_Group(w http.ResponseWriter, r *http.Request) {
 
 	groupname, err := paas.ParseGroupname(groupname_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
@@ -335,7 +410,7 @@ func POST_Pool_Group(w http.ResponseWriter, r *http.Request) {
 
 	groupname, err := paas.ParseGroupname(groupname_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
@@ -368,7 +443,7 @@ func DELETE_Pool_Group(w http.ResponseWriter, r *http.Request) {
 
 	groupname, err := paas.ParseGroupname(groupname_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
@@ -411,6 +486,7 @@ func GET_User(w http.ResponseWriter, r *http.Request) {
 	username, err := common.ParseUsername(username_str)
 	if err != nil {
 		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
 	}
 
 	backends, code, err := GetUserSessionFromRequest(r)
@@ -436,7 +512,7 @@ func POST_User(w http.ResponseWriter, r *http.Request) {
 
 	username, err := paas.ParseUsername(username_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
@@ -454,22 +530,62 @@ func POST_User(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, code, _ = GetUser(backends, username) // test user existence
+	// test user existence
+	_, code, err = GetUser(backends, username)
+	if err == nil { // user already exists, do not overwrite it
+		paas.HTTPWriteJson(w, http.StatusConflict, map[string]any{"error": fmt.Sprintf("user %s already exists", username_str)})
+		return
+	} else if code != http.StatusNotFound { // user existence could not be checked
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+		return
+	}
 
-	if code == http.StatusNotFound { // user does not already exist, create new user
-		code, err = NewUser(backends, username, user)
-		if err != nil {
-			paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
-		} else {
-			w.WriteHeader(http.StatusOK)
-		}
+	code, err = NewUser(backends, username, user)
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
 	} else {
-		code, err = ModUser(backends, username, user)
-		if err != nil {
-			paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
-		} else {
-			w.WriteHeader(http.StatusOK)
-		}
+		w.WriteHeader(http.StatusOK)
+	}
+}
+
+func POST_User_Modify(w http.ResponseWriter, r *http.Request) {
+	username_str := r.PathValue("username")
+	if username_str == "" {
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": "missing required path parameter username"})
+		return
+	}
+
+	username, err := paas.ParseUsername(username_str)
+	if err != nil {
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+
+	backends, code, err := GetUserSessionFromRequest(r)
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+		return
+	}
+
+	// read request body
+	user := common.User{}
+	err = json.NewDecoder(r.Body).Decode(&user)
+	if err != nil { // failed decoding, usually malformed json
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+
+	_, code, err = GetUser(backends, username) // test user existence, do not create a missing user
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+		return
+	}
+
+	code, err = ModUser(backends, username, user)
+	if err != nil {
+		paas.HTTPWriteJson(w, code, map[string]any{"error": err.Error()})
+	} else {
+		w.WriteHeader(http.StatusOK)
 	}
 }
 
@@ -482,7 +598,7 @@ func DELETE_User(w http.ResponseWriter, r *http.Request) {
 
 	username, err := paas.ParseUsername(username_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
@@ -515,13 +631,13 @@ func POST_Group_User(w http.ResponseWriter, r *http.Request) {
 
 	groupname, err := paas.ParseGroupname(groupname_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
 	username, err := paas.ParseUsername(username_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
@@ -554,13 +670,13 @@ func DELETE_Group_User(w http.ResponseWriter, r *http.Request) {
 
 	groupname, err := paas.ParseGroupname(groupname_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
 	username, err := paas.ParseUsername(username_str)
 	if err != nil {
-		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err})
+		paas.HTTPWriteJson(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 

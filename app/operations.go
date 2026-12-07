@@ -3,13 +3,32 @@ package app
 import (
 	common "access-manager-api/app/common"
 	"access-manager-api/app/pve"
+	paas "access-manager-api/proxmoxaas-common-lib"
 	"cmp"
 	"fmt"
 	"net/http"
 	"slices"
 )
 
+// Fill in empty (default deny) values for pool configs left unset by the caller,
+// so they are stored as empty rather than null, which consumers do not expect.
+func SetPoolDefaults(pool *common.Pool) {
+	if pool.Resources == nil {
+		pool.Resources = map[string]any{}
+	}
+	if pool.AllowedNodes == nil {
+		pool.AllowedNodes = map[string]bool{}
+	}
+	if pool.Templates.Instances.LXC == nil {
+		pool.Templates.Instances.LXC = map[string]paas.ResourceTemplate{}
+	}
+	if pool.Templates.Instances.QEMU == nil {
+		pool.Templates.Instances.QEMU = map[string]paas.ResourceTemplate{}
+	}
+}
+
 func NewPool(backends *UserSession, poolname string, pool common.Pool) (int, error) {
+	SetPoolDefaults(&pool)
 	code, err := backends.PVE.NewPool(poolname, pool)
 	if err != nil {
 		return code, err
@@ -103,15 +122,25 @@ func GetAllPoolnames(backends *UserSession) ([]common.Poolname, int, error) {
 }
 
 func DelPool(backends *UserSession, poolname string) (int, error) {
-	codepve, errpve := backends.PVE.DelPool(poolname)
-
-	codedb, errdb := backends.DB.DelPool(poolname)
-
-	if errpve != nil || errdb != nil {
-		return http.StatusInternalServerError, fmt.Errorf("error deleting pool: (pve:%d, %s) (db:%d, %s)", codepve, errpve, codedb, errdb)
-	} else {
-		return http.StatusOK, nil
+	// only pools managed in the localdb can be deleted
+	_, _, code, err := backends.DB.GetPool(poolname)
+	if err != nil {
+		return code, err
 	}
+
+	// delete from pve first, which checks that the user is permitted to delete the pool and that the pool is empty
+	code, err = backends.PVE.DelPool(poolname)
+	if err != nil {
+		return code, err
+	}
+
+	// only remove the pool config once the pve pool is gone
+	code, err = backends.DB.DelPool(poolname)
+	if err != nil {
+		return code, err
+	}
+
+	return http.StatusOK, nil
 }
 
 func NewGroup(backends *UserSession, groupname common.Groupname, group common.Group) (int, error) {

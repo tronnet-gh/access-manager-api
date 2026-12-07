@@ -297,7 +297,8 @@ func (pve ProxmoxClient) GetAllGroupnames() ([]common.Groupname, int, error) {
 	for _, pvegroup := range pvegroups {
 		groupname, err := common.ParseGroupname(pvegroup.GroupID)
 		if err != nil {
-			return groupnames, http.StatusInternalServerError, err
+			//return groupnames, http.StatusInternalServerError, err
+			continue // skip invalid group names, likely using special characters (TODO)
 		}
 		groupnames = append(groupnames, groupname)
 	}
@@ -440,7 +441,8 @@ func (pve ProxmoxClient) GetAllUsernames() ([]common.Username, int, error) {
 	for _, pveuser := range pveusers {
 		username, err := common.ParseUsername(pveuser.UserID)
 		if err != nil {
-			return usernames, http.StatusInternalServerError, err
+			//return usernames, http.StatusInternalServerError, err
+			continue // skip invalid username, likely using special characters (TODO)
 		}
 		usernames = append(usernames, username)
 	}

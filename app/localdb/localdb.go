@@ -65,6 +65,7 @@ func (localdb DB) ModPool(poolname common.Poolname, pool common.Pool) (int, erro
 	}
 	old_pool := localdb.data[poolname]
 	MergeNonZero(&old_pool, &pool)
+	localdb.data[poolname] = old_pool // old_pool is a copy, store the merged pool back
 	err := localdb.save()
 	if err != nil {
 		return http.StatusInternalServerError, err
