@@ -30,6 +30,7 @@ func NewClientFromCredentials(config common.LocalDBConfig, username common.Usern
 
 func (localdb DB) GetPool(poolname common.Poolname) (common.Pool, []common.Group, int, error) {
 	pool, ok := localdb.data[poolname]
+	pool.Config = localdb.data[poolname]
 	if !ok {
 		return pool, []common.Group{}, http.StatusNotFound, fmt.Errorf("localdb pool %s does not exist", poolname)
 	}

@@ -86,6 +86,7 @@ func GetPool(backends *UserSession, poolname string) (common.Pool, int, error) {
 	pool.AllowedVMIDRange = dbpool.AllowedVMIDRange
 	pool.AllowedBackups = dbpool.AllowedBackups
 	pool.Templates = dbpool.Templates
+	pool.Config = dbpool.Config
 
 	// pool members are groups
 	for _, grouppart := range members {
